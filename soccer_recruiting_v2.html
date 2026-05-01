@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Soccer Recruiting Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#1e293b;--accent:#6366f1;--muted:#64748b;
+  --bg:#f8fafc;--card:#fff;--border:#e2e8f0;
+  --radius:10px;--radius-lg:14px;
+  --green-bg:#d1fae5;--green:#047857;
+  --red-bg:#fee2e2;--red:#991b1b;
+  --amber-bg:#fef3c7;--amber:#92400e;
+  --blue-bg:#e0f2fe;--blue:#0369a1;
+}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--navy);min-height:100vh}
+a{color:var(--accent);text-decoration:none}
+button{cursor:pointer;font-family:inherit}
+input,select,textarea{font-family:inherit}
+
+/* Auth */
+#auth-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.auth-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:40px;width:100%;max-width:400px}
+.auth-logo{font-size:32px;text-align:center;margin-bottom:8px}
+.auth-title{font-family:'DM Serif Display',serif;font-size:24px;text-align:center;margin-bottom:4px}
+.auth-sub{font-size:13px;color:var(--muted);text-align:center;margin-bottom:28px}
+.auth-tabs{display:flex;border-bottom:1px solid var(--border);margin-bottom:24px}
+.auth-tab{flex:1;padding:10px;background:none;border:none;font-size:13px;font-weight:500;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s}
+.auth-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.msg{border-radius:8px;padding:10px 14px;font-size:13px;margin-bottom:14px;display:none}
+.msg.error{background:var(--red-bg);color:var(--red)}
+.msg.success{background:var(--green-bg);color:var(--green)}
+.msg.info{background:var(--blue-bg);color:var(--blue)}
+
+/* App layout */
+#app-screen{display:none;flex-direction:column;min-height:100vh}
+#header{background:var(--card);border-bottom:1px solid var(--border);padding:0 28px;position:sticky;top:0;z-index:100;display:flex;align-items:center;justify-content:space-between;height:62px;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.brand-title{font-family:'DM Serif Display',serif;font-size:17px;line-height:1.1}
+.brand-sub{font-size:11px;color:var(--accent);font-weight:600;margin-top:1px}
+nav{display:flex;gap:2px;overflow-x:auto;flex:1;justify-content:center}
+.nav-btn{background:none;border:none;padding:9px 14px;border-radius:8px;font-size:13px;font-weight:500;color:var(--muted);transition:all .15s;white-space:nowrap}
+.nav-btn:hover{background:#f1f5f9;color:var(--navy)}
+.nav-btn.active{background:var(--navy);color:#fff}
+.header-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.role-badge{font-size:10px;font-weight:700;padding:3px 8px;border-radius:99px;text-transform:uppercase;letter-spacing:.5px}
+.logout-btn{background:none;border:1px solid var(--border);border-radius:8px;padding:6px 14px;font-size:12px;color:var(--muted);transition:all .15s}
+.logout-btn:hover{border-color:#ef4444;color:#ef4444}
+
+#main{max-width:1100px;margin:0 auto;padding:28px 24px;flex:1}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px 24px}
+.uni-row{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px;margin-bottom:8px;transition:box-shadow .15s;border-left:3px solid transparent}
+.uni-row:hover{box-shadow:0 4px 16px rgba(0,0,0,.06)}
+.uni-row.expanded{border-left-color:var(--accent)}
+
+/* Buttons */
+.btn{cursor:pointer;font-family:inherit;font-size:13px;font-weight:500;border-radius:8px;transition:all .15s}
+.btn-primary{background:var(--navy);color:#fff;border:none;padding:10px 22px}
+.btn-primary:hover{background:#334155}
+.btn-primary:disabled{background:#94a3b8;cursor:not-allowed}
+.btn-sm{background:#f1f5f9;color:var(--navy);border:1px solid var(--border);padding:5px 12px;font-size:12px;border-radius:7px}
+.btn-sm:hover{background:var(--border)}
+.btn-outline{background:var(--card);color:var(--navy);border:1.5px solid var(--border);padding:7px 14px}
+.btn-outline:hover{border-color:#94a3b8}
+.btn-danger{background:none;border:none;color:#ef4444;font-size:12px;padding:4px 0}
+.btn-done{background:var(--navy);color:#fff;border:none;padding:7px 16px;font-size:12px;border-radius:7px}
+.btn-accent{background:var(--accent);color:#fff;border:none;padding:9px 20px;border-radius:8px;font-size:13px;font-weight:500}
+.btn-accent:hover{background:#4f46e5}
+
+/* Form */
+.input{border:1.5px solid var(--border);border-radius:8px;padding:9px 12px;font-size:13px;width:100%;outline:none;background:var(--card);color:var(--navy);transition:border .15s}
+.input:focus{border-color:var(--accent)}
+.input:disabled{background:#f8fafc;color:#94a3b8;cursor:not-allowed}
+select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2364748b' d='M6 8L1 3h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px}
+.label{font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px}
+.section-title{font-family:'DM Serif Display',serif;font-size:24px;margin-bottom:4px}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600}
+.status-select{font-size:12px;padding:5px 26px 5px 10px;border:none;border-radius:20px;font-weight:600;cursor:pointer;font-family:inherit;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12'%3E%3Cpath fill='%2364748b' d='M6 8L1 3h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center;padding-right:22px}
+
+/* Inline edit */
+.editable{cursor:text;border-bottom:1px dashed #cbd5e1;padding-bottom:1px;min-width:50px;display:inline-block}
+.editable:hover{border-bottom-color:var(--accent)}
+.editable.empty{color:#94a3b8}
+.edit-input{border:1.5px solid var(--accent);border-radius:6px;padding:3px 7px;font-size:inherit;font-family:inherit;outline:none;width:100%;background:#fff;color:var(--navy)}
+.edit-textarea{border:1.5px solid var(--accent);border-radius:6px;padding:3px 7px;font-size:inherit;font-family:inherit;outline:none;width:100%;background:#fff;color:var(--navy);resize:vertical;min-height:54px}
+
+/* Grids */
+.grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.grid-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:20px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px 20px}
+.stat-num{font-size:30px;font-weight:700;line-height:1}
+.stat-lbl{font-size:12px;font-weight:600;margin-top:5px}
+.stat-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.progress-track{background:var(--border);border-radius:99px;height:6px;overflow:hidden;margin-top:6px}
+.progress-fill{height:100%;border-radius:99px;background:var(--accent);transition:width .4s ease}
+
+/* Timeline */
+.tl-dot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0}
+.tl-row{display:flex;gap:14px;padding:12px 0;border-bottom:1px solid #f1f5f9;align-items:flex-start}
+.tl-row:last-child{border-bottom:none}
+.month-header{padding:14px 0 6px;font-size:10px;font-weight:700;color:#94a3b8;letter-spacing:1px;text-transform:uppercase}
+
+/* Templates */
+.template-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.tpl-body{background:#f1f5f9;border:1px solid var(--border);border-radius:8px;padding:16px;font-size:12.5px;line-height:1.75;color:#334155;white-space:pre-wrap;font-family:monospace;max-height:360px;overflow-y:auto}
+
+/* Team */
+.member-row{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 18px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.member-avatar{width:38px;height:38px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;flex-shrink:0}
+.invite-row{background:#fafafa;border:1px dashed var(--border);border-radius:var(--radius);padding:14px 18px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+
+/* Admin */
+.admin-row{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 18px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal{background:var(--card);border-radius:var(--radius-lg);padding:28px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.modal-close{background:none;border:none;font-size:22px;color:#94a3b8;cursor:pointer}
+
+/* Toast */
+#toast{position:fixed;bottom:24px;right:24px;background:var(--navy);color:#fff;padding:12px 20px;border-radius:10px;font-size:13px;font-weight:500;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,.15);transform:translateY(60px);opacity:0;transition:all .25s ease;pointer-events:none}
+#toast.show{transform:translateY(0);opacity:1}
+#toast.error{background:#dc2626}
+
+/* Loading */
+.loading{display:flex;align-items:center;justify-content:center;height:200px;color:var(--muted);font-size:14px;gap:10px}
+.spinner{width:18px;height:18px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Readonly overlay */
+.readonly-banner{background:#fef3c7;border:1px solid #fde68a;border-radius:8px;padding:10px 16px;font-size:12px;color:#92400e;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:#f1f5f9}::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- ══ AUTH ═══════════════════════════════════════════════ -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">⚽</div>
+    <div class="auth-title">Soccer Recruiting Manager</div>
+    <div class="auth-sub">Beca universitaria · Clase 2026 · Miami Shores, FL</div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchTab('login')">Iniciar sesión</button>
+      <button class="auth-tab" onclick="switchTab('signup')">Crear cuenta</button>
+    </div>
+    <div class="msg error" id="auth-error"></div>
+    <div class="msg success" id="auth-success"></div>
+    <div id="form-login">
+      <div style="margin-bottom:14px"><div class="label">Email</div><input class="input" type="email" id="login-email" placeholder="tu@email.com" autocomplete="email"></div>
+      <div style="margin-bottom:20px"><div class="label">Contraseña</div><input class="input" type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password"></div>
+      <button class="btn btn-primary" style="width:100%" id="btn-login" onclick="doLogin()">Iniciar sesión</button>
+      <div style="text-align:center;margin-top:14px;font-size:12px;color:var(--muted)"><a href="#" onclick="doReset()">¿Olvidaste tu contraseña?</a></div>
+    </div>
+    <div id="form-signup" style="display:none">
+      <div style="margin-bottom:14px"><div class="label">Email</div><input class="input" type="email" id="signup-email" placeholder="tu@email.com" autocomplete="email"></div>
+      <div style="margin-bottom:14px"><div class="label">Contraseña</div><input class="input" type="password" id="signup-pass" placeholder="Mínimo 6 caracteres" autocomplete="new-password"></div>
+      <div style="margin-bottom:20px"><div class="label">Confirmar contraseña</div><input class="input" type="password" id="signup-pass2" placeholder="Repite la contraseña"></div>
+      <button class="btn btn-primary" style="width:100%" id="btn-signup" onclick="doSignup()">Crear cuenta</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ APP ════════════════════════════════════════════════ -->
+<div id="app-screen">
+  <header id="header">
+    <div class="brand">
+      <span style="font-size:22px">⚽</span>
+      <div>
+        <div class="brand-title">Soccer Recruiting</div>
+        <div class="brand-sub" id="header-sub">Cargando...</div>
+      </div>
+    </div>
+    <nav id="nav"></nav>
+    <div class="header-right">
+      <span class="role-badge" id="role-badge" style="background:#f1f5f9;color:#64748b"></span>
+      <button class="logout-btn" onclick="doLogout()">Salir</button>
+    </div>
+  </header>
+  <main id="main"><div class="loading"><div class="spinner"></div> Cargando...</div></main>
+</div>
+
+<!-- ══ MODAL ══════════════════════════════════════════════ -->
+<div id="modal" class="modal-overlay" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <span style="font-size:16px;font-weight:600" id="modal-title"></span>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+// CONFIG
+// ══════════════════════════════════════════════════════════
+const SUPABASE_URL = 'https://ycgqesgicvlaatrzxigh.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_2dFxaAOZeyXs0lhj_0ssWg_lOFhE3Fc';
+const APP_URL = window.location.origin + window.location.pathname;
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ══════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════
+let currentUser = null;
+let currentProfile = null;   // { role: 'super_admin' | 'player' | 'member' }
+let currentPlayer = null;    // player record (own or viewed)
+let currentMembership = null;// player_members row if member
+let canEdit = false;         // computed from role + membership
+let unis = [];
+let timeline = [];
+let members = [];
+let pendingInvites = [];
+let view = 'dashboard';
+let searchQ = '';
+let filterStatus = 'Todos';
+let expandedId = null;
+let activeTpl = 'initial';
+
+// ══════════════════════════════════════════════════════════
+// DEFAULTS
+// ══════════════════════════════════════════════════════════
+const DEFAULT_UNIS = [
+  {id:1,name:"University of Miami",division:"NCAA D-I",conference:"ACC",state:"FL",program:"Finance / Economics",coach:"Por confirmar",coach_email:"soccer@miami.edu",phone:"(305) 284-2655",portal:"https://hurricanesports.com/sports/mens-soccer",status:"Sin contactar",priority:"Alta",last_contact:"",notes:""},
+  {id:2,name:"Florida International University",division:"NCAA D-I",conference:"CUSA",state:"FL",program:"Finance / Economics",coach:"Por confirmar",coach_email:"soccer@fiu.edu",phone:"(305) 348-0000",portal:"https://fiusports.com/sports/mens-soccer",status:"Sin contactar",priority:"Alta",last_contact:"",notes:""},
+  {id:3,name:"Florida State University",division:"NCAA D-I",conference:"ACC",state:"FL",program:"Finance / Economics",coach:"Mark Krikorian",coach_email:"mkrikorian@fsu.edu",phone:"(850) 644-1403",portal:"https://seminoles.com/sports/mens-soccer",status:"Sin contactar",priority:"Alta",last_contact:"",notes:""},
+  {id:4,name:"University of Florida",division:"NCAA D-I",conference:"SEC",state:"FL",program:"Finance / Economics",coach:"Por confirmar",coach_email:"soccer@ufl.edu",phone:"(352) 375-4683",portal:"https://floridagators.com/sports/mens-soccer",status:"Sin contactar",priority:"Alta",last_contact:"",notes:""},
+  {id:5,name:"UCF — Univ. of Central Florida",division:"NCAA D-I",conference:"AAC",state:"FL",program:"Finance / Economics",coach:"Por confirmar",coach_email:"soccer@ucf.edu",phone:"(407) 823-2000",portal:"https://ucfknights.com/sports/mens-soccer",status:"Sin contactar",priority:"Alta",last_contact:"",notes:""},
+  {id:6,name:"University of South Florida",division:"NCAA D-I",conference:"AAC",state:"FL",program:"Finance / Economics",coach:"Por confirmar",coach_email:"soccer@usf.edu",phone:"(813) 974-2125",portal:"https://gousfbulls.com/sports/mens-soccer",status:"Sin contactar",priority:"Media",last_contact:"",notes:""},
+  {id:7,name:"Florida Atlantic University",division:"NCAA D-I",conference:"Sun Belt",state:"FL",program:"Finance / Economics",coach:"Por confirmar",coach_email:"soccer@fau.edu",phone:"(561) 297-3000",portal:"https://fausports.com/sports/mens-soccer",status:"Sin contactar",priority:"Alta",last_contact:"",notes:"Boca Raton, FL — 45 min de Miami"},
+  {id:8,name:"Duke University",division:"NCAA D-I",conference:"ACC",state:"NC",program:"Economics",coach:"John Kerr",coach_email:"jkerr@duke.edu",phone:"(919) 684-2120",portal:"https://goduke.com/sports/mens-soccer",status:"Sin contactar",priority:"Alta",last_contact:"",notes:""},
+  {id:9,name:"Wake Forest University",division:"NCAA D-I",conference:"ACC",state:"NC",program:"Finance / Economics",coach:"Bobby Muuss",coach_email:"bmuuss@wfu.edu",phone:"(336) 758-5000",portal:"https://godeacs.com/sports/mens-soccer",status:"Sin contactar",priority:"Alta",last_contact:"",notes:""},
+  {id:10,name:"Clemson University",division:"NCAA D-I",conference:"ACC",state:"SC",program:"Finance / Economics",coach:"Mike Noonan",coach_email:"mnoonan@clemson.edu",phone:"(864) 656-2116",portal:"https://clemsontigers.com/sports/mens-soccer",status:"Sin contactar",priority:"Media",last_contact:"",notes:""},
+  {id:11,name:"Georgetown University",division:"NCAA D-I",conference:"Big East",state:"DC",program:"Finance / Economics",coach:"Brian Wiese",coach_email:"bwiese@georgetown.edu",phone:"(202) 687-2435",portal:"https://guhoyas.com/sports/mens-soccer",status:"Sin contactar",priority:"Alta",last_contact:"",notes:""},
+  {id:12,name:"Indiana University",division:"NCAA D-I",conference:"Big Ten",state:"IN",program:"Finance / Economics",coach:"Todd Yeagley",coach_email:"tyeagley@indiana.edu",phone:"(812) 855-2899",portal:"https://iuhoosiers.com/sports/mens-soccer",status:"Sin contactar",priority:"Media",last_contact:"",notes:"Programa historico #1 NCAA"},
+  {id:13,name:"University of Notre Dame",division:"NCAA D-I",conference:"ACC",state:"IN",program:"Finance / Economics",coach:"Chad Riley",coach_email:"criley@nd.edu",phone:"(574) 631-7356",portal:"https://und.com/sports/mens-soccer",status:"Sin contactar",priority:"Alta",last_contact:"",notes:""},
+  {id:14,name:"Stanford University",division:"NCAA D-I",conference:"Pac-12",state:"CA",program:"Economics",coach:"Jeremy Gunn",coach_email:"jgunn@stanford.edu",phone:"(650) 723-2300",portal:"https://gostanford.com/sports/mens-soccer",status:"Sin contactar",priority:"Alta",last_contact:"",notes:""},
+  {id:15,name:"UCLA",division:"NCAA D-I",conference:"Pac-12",state:"CA",program:"Economics / Finance",coach:"Por confirmar",coach_email:"soccer@ucla.edu",phone:"(310) 825-4546",portal:"https://uclabruins.com/sports/mens-soccer",status:"Sin contactar",priority:"Media",last_contact:"",notes:""},
+  {id:16,name:"University of Virginia",division:"NCAA D-I",conference:"ACC",state:"VA",program:"Finance / Economics",coach:"George Gelnovatch",coach_email:"ggelnovatch@virginia.edu",phone:"(434) 982-5100",portal:"https://virginiasports.com/sports/mens-soccer",status:"Sin contactar",priority:"Alta",last_contact:"",notes:""},
+  {id:17,name:"University of North Carolina",division:"NCAA D-I",conference:"ACC",state:"NC",program:"Finance / Economics",coach:"Carlos Somoano",coach_email:"csomoano@unc.edu",phone:"(919) 962-6000",portal:"https://goheels.com/sports/mens-soccer",status:"Sin contactar",priority:"Alta",last_contact:"",notes:""},
+  {id:18,name:"Creighton University",division:"NCAA D-I",conference:"Big East",state:"NE",program:"Finance / Economics",coach:"Elmar Bolowich",coach_email:"ebolowich@creighton.edu",phone:"(402) 280-2772",portal:"https://gocreighton.com/sports/mens-soccer",status:"Sin contactar",priority:"Media",last_contact:"",notes:""},
+  {id:19,name:"Providence College",division:"NCAA D-I",conference:"Big East",state:"RI",program:"Finance / Economics",coach:"Craig Stewart",coach_email:"cstewart@providence.edu",phone:"(401) 865-2272",portal:"https://friars.com/sports/mens-soccer",status:"Sin contactar",priority:"Media",last_contact:"",notes:""},
+  {id:20,name:"Villanova University",division:"NCAA D-I",conference:"Big East",state:"PA",program:"Finance / Economics",coach:"Tom Caruso",coach_email:"tcaruso@villanova.edu",phone:"(610) 519-4120",portal:"https://villanova.com/sports/mens-soccer",status:"Sin contactar",priority:"Media",last_contact:"",notes:""},
+  {id:21,name:"Ohio State University",division:"NCAA D-I",conference:"Big Ten",state:"OH",program:"Finance / Economics",coach:"Brian Maisonneuve",coach_email:"bmaisonneuve@osu.edu",phone:"(614) 292-9162",portal:"https://ohiostatebuckeyes.com/sports/mens-soccer",status:"Sin contactar",priority:"Media",last_contact:"",notes:""},
+  {id:22,name:"Penn State University",division:"NCAA D-I",conference:"Big Ten",state:"PA",program:"Finance / Economics",coach:"Bob Warming",coach_email:"bwarming@psu.edu",phone:"(814) 865-0622",portal:"https://gopsusports.com/sports/mens-soccer",status:"Sin contactar",priority:"Media",last_contact:"",notes:""},
+  {id:23,name:"University of Maryland",division:"NCAA D-I",conference:"Big Ten",state:"MD",program:"Finance / Economics",coach:"Sasho Cirovski",coach_email:"scirovski@umd.edu",phone:"(301) 314-7072",portal:"https://umterps.com/sports/mens-soccer",status:"Sin contactar",priority:"Media",last_contact:"",notes:""},
+  {id:24,name:"Seton Hall University",division:"NCAA D-I",conference:"Big East",state:"NJ",program:"Finance / Economics",coach:"Jeff Roach",coach_email:"jroach@shu.edu",phone:"(973) 761-9100",portal:"https://shupirates.com/sports/mens-soccer",status:"Sin contactar",priority:"Media",last_contact:"",notes:""},
+  {id:25,name:"University of Tulsa",division:"NCAA D-I",conference:"AAC",state:"OK",program:"Finance / Economics",coach:"Tom McIntosh",coach_email:"tmcintosh@utulsa.edu",phone:"(918) 631-2395",portal:"https://tulsahurricane.com/sports/mens-soccer",status:"Sin contactar",priority:"Baja",last_contact:"",notes:""},
+  {id:26,name:"Barry University",division:"NCAA D-II",conference:"SSC",state:"FL",program:"Finance / Economics",coach:"Por confirmar",coach_email:"soccer@barry.edu",phone:"(305) 899-3700",portal:"https://buccaneers.barry.edu/sports/mens-soccer",status:"Sin contactar",priority:"Media",last_contact:"",notes:"Miami Shores — muy cerca"},
+  {id:27,name:"Florida Southern College",division:"NCAA D-II",conference:"SSC",state:"FL",program:"Finance / Economics",coach:"Chris Haralambous",coach_email:"charalambous@flsouthern.edu",phone:"(863) 680-4200",portal:"https://fscmocs.com/sports/mens-soccer",status:"Sin contactar",priority:"Media",last_contact:"",notes:"Lakeland, FL"},
+  {id:28,name:"Rollins College",division:"NCAA D-II",conference:"SSC",state:"FL",program:"Finance / Economics",coach:"Keith Buckley",coach_email:"kbuckley@rollins.edu",phone:"(407) 646-2000",portal:"https://rollinstars.com/sports/mens-soccer",status:"Sin contactar",priority:"Media",last_contact:"",notes:"Winter Park, FL"},
+  {id:29,name:"Lynn University",division:"NCAA D-II",conference:"SSC",state:"FL",program:"Finance / Economics",coach:"Por confirmar",coach_email:"soccer@lynn.edu",phone:"(561) 237-7000",portal:"https://lynnfightingknights.com/sports/mens-soccer",status:"Sin contactar",priority:"Media",last_contact:"",notes:"Boca Raton, FL"},
+  {id:30,name:"Nova Southeastern University",division:"NCAA D-II",conference:"SSC",state:"FL",program:"Finance / Economics",coach:"Por confirmar",coach_email:"soccer@nova.edu",phone:"(954) 262-8000",portal:"https://nsusharks.com/sports/mens-soccer",status:"Sin contactar",priority:"Media",last_contact:"",notes:"Fort Lauderdale, FL"},
+  {id:31,name:"Embry-Riddle Aeronautical Univ.",division:"NAIA",conference:"Sun Conf",state:"FL",program:"Business / Finance",coach:"Por confirmar",coach_email:"athletics@erau.edu",phone:"(386) 226-6000",portal:"https://embryriddleathletics.com/sports/mens-soccer",status:"Sin contactar",priority:"Media",last_contact:"",notes:"Daytona Beach, FL — NAIA. Programa de Business y Aviacion"},
+];
+
+const DEFAULT_TIMELINE = [
+  {id:1,month:"May 2025",date:"Mayo 2025",task:"Crear perfil en NCSA / BeRecruited / SportsRecruits",owner:"Familia",status:"Completado",priority:"Alta"},
+  {id:2,month:"May 2025",date:"Mayo 2025",task:"Grabar video de habilidades (5-7 min) y publicar link",owner:"Jugador",status:"Completado",priority:"Alta"},
+  {id:3,month:"Jun 2025",date:"Jun 2025",task:"Investigar 30+ universidades con Soccer + Finance/Econ",owner:"Familia",status:"En progreso",priority:"Alta"},
+  {id:4,month:"Jun 2025",date:"Jun 2025",task:"Solicitar transcriptos y GPA oficial de la escuela",owner:"Jugador",status:"Pendiente",priority:"Alta"},
+  {id:5,month:"Jun 2025",date:"Jun 2025",task:"Tomar / repetir SAT o ACT",owner:"Jugador",status:"Pendiente",priority:"Alta"},
+  {id:6,month:"Jun 2025",date:"Jun 2025",task:"Enviar Email Inicial — coaches D-I (batch 1)",owner:"Familia",status:"Pendiente",priority:"Alta"},
+  {id:7,month:"Jul 2025",date:"Jul 2025",task:"Registrar en NCAA Eligibility Center (eligibilitycenter.org)",owner:"Jugador",status:"Pendiente",priority:"Alta"},
+  {id:8,month:"Jul 2025",date:"Jul 2025",task:"Participar en showcases / torneos de verano",owner:"Jugador",status:"Pendiente",priority:"Alta"},
+  {id:9,month:"Jul 2025",date:"Jul 2025",task:"Seguimiento Email #1 a coaches sin respuesta",owner:"Familia",status:"Pendiente",priority:"Media"},
+  {id:10,month:"Aug 2025",date:"Ago 2025",task:"Iniciar aplicaciones Common App / Coalition",owner:"Jugador",status:"Pendiente",priority:"Alta"},
+  {id:11,month:"Sep 2025",date:"Oct 1, 2025",task:"DEADLINE: Aplicaciones Early Decision Ronda 1",owner:"Jugador",status:"Pendiente",priority:"Crítico"},
+  {id:12,month:"Oct 2025",date:"Nov 1, 2025",task:"DEADLINE: Early Action / Early Decision Ronda 1",owner:"Jugador",status:"Pendiente",priority:"Crítico"},
+  {id:13,month:"Nov 2025",date:"Nov 15, 2025",task:"DEADLINE: Early Decision Ronda 2 (seleccionadas)",owner:"Jugador",status:"Pendiente",priority:"Crítico"},
+  {id:14,month:"Dec 2025",date:"Dic 31, 2025",task:"DEADLINE: Regular Decision (mayoría universidades)",owner:"Jugador",status:"Pendiente",priority:"Crítico"},
+  {id:15,month:"Apr 2026",date:"May 1, 2026",task:"DEADLINE FINAL: Confirmar aceptación y beca",owner:"Familia",status:"Pendiente",priority:"Crítico"},
+];
+
+const TEMPLATES={initial:{label:"Email Inicial",subject:"Prospecto Soccer 2026 | [NOMBRE] | [POSICIÓN] | Miami, FL",body:`Estimado/a Coach [APELLIDO]:\n\nMi nombre es [NOMBRE COMPLETO] y soy un prospecto de soccer de la clase 2026 cursando el Grado 11 en [ESCUELA], Miami Shores, FL. He investigado el programa de soccer de [UNIVERSIDAD] y me ha impresionado [mencionar algo específico].\n\nDatos académicos y deportivos:\n• GPA: [X.XX] | SAT/ACT: [PUNTAJE]\n• Posición: [POSICIÓN] | Pie dominante: [Derecho/Izquierdo]\n• Club: [NOMBRE CLUB] | Liga: [LIGA]\n• Logros: [2-3 logros relevantes]\n\nLink de mi perfil completo y video:\n🔗 [LINK DE PERFIL/VIDEO]\n\nEl programa de [Finance/Economics] de [UNIVERSIDAD] es exactamente lo que busco. ¿Estarán en algún showcase próximamente?\n\nAtentamente,\n[NOMBRE COMPLETO]\nTel: [NÚMERO] | Email: [EMAIL]`},followup1:{label:"Seguimiento #1",subject:"Seguimiento — Prospecto Soccer 2026 | [NOMBRE] | [UNIVERSIDAD]",body:`Estimado/a Coach [APELLIDO]:\n\nLe escribo para hacer seguimiento al email del [FECHA].\n\nRecientemente participé en [TORNEO] donde [resultado positivo].\n\n🔗 Link actualizado: [LINK]\n\n¿Podría agendar una breve llamada?\n\n[NOMBRE COMPLETO] | [TELÉFONO] | [EMAIL]`},followup2:{label:"Seguimiento #2",subject:"¿Podemos hablar? — Prospecto 2026 [NOMBRE] | [UNIVERSIDAD]",body:`Estimado/a Coach [APELLIDO]:\n\nSoy [NOMBRE], prospecto 2026 de Miami. [UNIVERSIDAD] sigue siendo mi primera opción.\n\nActualización: [resultado reciente]\n🔗 Nuevo video: [LINK]\n\n¿Podría dedicarme 10 minutos la semana del [FECHA]?\nNúmero directo: [NÚMERO]\n\n[NOMBRE COMPLETO]`},postvisit:{label:"Post-Visita",subject:"Gracias por la visita — [NOMBRE] | Prospecto Soccer 2026",body:`Estimado/a Coach [APELLIDO]:\n\nGracias por recibirme el [FECHA] en [UNIVERSIDAD]. La visita confirmó que su programa es exactamente lo que busco.\n\nLo que más me impresionó: [2-3 detalles específicos].\n\nCon entusiasmo,\n[NOMBRE COMPLETO] | [CONTACTO]`},scholarship:{label:"Oferta de Beca",subject:"Re: Oferta de Beca — [NOMBRE] | Consulta",body:`Estimado/a Coach [APELLIDO]:\n\nMuchas gracias por la oferta del [MONTO/PORCENTAJE].\n\nEstoy evaluando las opciones. ¿Podríamos conversar sobre [pregunta]?\n¿Cuál es el plazo para responder?\n\nRespetuosamente,\n[NOMBRE COMPLETO]`}};
+
+const STATUS_CFG={'Sin contactar':{bg:'#f1f5f9',color:'#64748b'},'Email enviado':{bg:'#e0f2fe',color:'#0369a1'},'Seguimiento 1':{bg:'#ede9fe',color:'#7c3aed'},'Seguimiento 2':{bg:'#fef3c7',color:'#b45309'},'Respuesta recibida':{bg:'#d1fae5',color:'#047857'},'Visita campus':{bg:'#fce7f3',color:'#be185d'},'Oferta recibida':{bg:'#dcfce7',color:'#15803d'},'Aceptado':{bg:'#bbf7d0',color:'#14532d'},'Rechazado':{bg:'#fee2e2',color:'#991b1b'}};
+const TL_CFG={'Completado':{bg:'#d1fae5',color:'#047857',icon:'✓'},'En progreso':{bg:'#e0f2fe',color:'#0369a1',icon:'◐'},'Pendiente':{bg:'#f1f5f9',color:'#64748b',icon:'○'},'Crítico':{bg:'#fee2e2',color:'#dc2626',icon:'!'}};
+const LABEL_COLORS={'Parent':{bg:'#ede9fe',color:'#7c3aed'},'Coach':{bg:'#e0f2fe',color:'#0369a1'},'Friend':{bg:'#d1fae5',color:'#047857'},'Other':{bg:'#fef3c7',color:'#92400e'}};
+
+// ══════════════════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════════════════
+function h(tag,attrs,...children){
+  const el=document.createElement(tag);
+  if(attrs)Object.entries(attrs).forEach(([k,v])=>{
+    if(k==='style'&&typeof v==='object')Object.assign(el.style,v);
+    else if(k.startsWith('on'))el.addEventListener(k.slice(2).toLowerCase(),v);
+    else if(k==='class')el.className=v;
+    else el.setAttribute(k,v);
+  });
+  children.forEach(c=>{if(c==null||c===false)return;el.appendChild(typeof c==='string'?document.createTextNode(c):c);});
+  return el;
+}
+
+let toastTimer;
+function toast(msg,isError=false){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.className=isError?'show error':'show';
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.className='',2800);
+}
+
+function todayStr(){return new Date().toLocaleDateString('es-US',{year:'numeric',month:'short',day:'numeric'});}
+
+function openModal(title,bodyEl){
+  document.getElementById('modal-title').textContent=title;
+  const body=document.getElementById('modal-body');
+  body.innerHTML=''; body.appendChild(bodyEl);
+  document.getElementById('modal').style.display='flex';
+}
+function closeModal(){document.getElementById('modal').style.display='none';}
+document.getElementById('modal').addEventListener('click',e=>{if(e.target===document.getElementById('modal'))closeModal();});
+
+function makeEditable(val,placeholder,onChange,multiline){
+  if(!canEdit){
+    const span=h('span',{style:{fontSize:'inherit',color:val?'inherit':'#94a3b8'}},val||placeholder);
+    return span;
+  }
+  const span=h('span',{class:'editable'+((!val)?' empty':''),title:'Clic para editar'},val||placeholder);
+  if(!val)span.style.color='#94a3b8';
+  span.addEventListener('click',()=>{
+    const input=multiline?h('textarea',{class:'edit-textarea'}):h('input',{class:'edit-input',type:'text'});
+    input.value=val||''; span.replaceWith(input); input.focus();
+    const commit=()=>onChange(input.value.trim());
+    input.addEventListener('blur',commit);
+    if(!multiline)input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();input.blur();}if(e.key==='Escape')onChange(val);});
+  });
+  return span;
+}
+
+function initials(email){return (email||'?')[0].toUpperCase();}
+
+// ══════════════════════════════════════════════════════════
+// AUTH
+// ══════════════════════════════════════════════════════════
+function switchTab(tab){
+  document.getElementById('form-login').style.display=tab==='login'?'block':'none';
+  document.getElementById('form-signup').style.display=tab==='signup'?'block':'none';
+  document.querySelectorAll('.auth-tab').forEach((b,i)=>b.classList.toggle('active',(i===0&&tab==='login')||(i===1&&tab==='signup')));
+  hideAuthMsg();
+}
+function showAuthMsg(msg,type='error'){
+  ['error','success'].forEach(t=>{const el=document.getElementById('auth-'+t);el.style.display=t===type?'block':'none';if(t===type)el.textContent=msg;});
+}
+function hideAuthMsg(){['error','success'].forEach(t=>document.getElementById('auth-'+t).style.display='none');}
+
+async function doLogin(){
+  const email=document.getElementById('login-email').value.trim();
+  const pass=document.getElementById('login-pass').value;
+  if(!email||!pass){showAuthMsg('Completa todos los campos');return;}
+  const btn=document.getElementById('btn-login');
+  btn.disabled=true;btn.textContent='Ingresando...';
+  const {error}=await sb.auth.signInWithPassword({email,password:pass});
+  btn.disabled=false;btn.textContent='Iniciar sesión';
+  if(error)showAuthMsg(error.message);
+}
+async function doSignup(){
+  const email=document.getElementById('signup-email').value.trim();
+  const pass=document.getElementById('signup-pass').value;
+  const pass2=document.getElementById('signup-pass2').value;
+  if(!email||!pass){showAuthMsg('Completa todos los campos');return;}
+  if(pass!==pass2){showAuthMsg('Las contraseñas no coinciden');return;}
+  if(pass.length<6){showAuthMsg('Mínimo 6 caracteres');return;}
+  const btn=document.getElementById('btn-signup');
+  btn.disabled=true;btn.textContent='Creando cuenta...';
+  const {error}=await sb.auth.signUp({email,password:pass,options:{emailRedirectTo:APP_URL}});
+  btn.disabled=false;btn.textContent='Crear cuenta';
+  if(error)showAuthMsg(error.message);
+  else showAuthMsg('¡Cuenta creada! Revisa tu email para confirmar.','success');
+}
+async function doReset(){
+  const email=document.getElementById('login-email').value.trim();
+  if(!email){showAuthMsg('Escribe tu email primero');return;}
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:APP_URL});
+  if(error)showAuthMsg(error.message);
+  else showAuthMsg('Te enviamos un link para resetear tu contraseña.','success');
+}
+async function doLogout(){await sb.auth.signOut();}
+
+// Check invite token on load
+async function checkInviteToken(){
+  const params=new URLSearchParams(window.location.search);
+  const token=params.get('invite');
+  if(!token)return null;
+  const{data}=await sb.from('invitations').select('*').eq('token',token).eq('accepted',false).single();
+  return data;
+}
+
+sb.auth.onAuthStateChange(async(event,session)=>{
+  if(session?.user){
+    currentUser=session.user;
+    document.getElementById('auth-screen').style.display='none';
+    document.getElementById('app-screen').style.display='flex';
+    await loadSession();
+  } else {
+    currentUser=null;
+    document.getElementById('auth-screen').style.display='flex';
+    document.getElementById('app-screen').style.display='none';
+    unis=[];timeline=[];members=[];pendingInvites=[];
+  }
+});
+
+// ══════════════════════════════════════════════════════════
+// SESSION LOAD
+// ══════════════════════════════════════════════════════════
+async function loadSession(){
+  try {
+    // Load profile — create if missing
+    let {data:profile, error:pErr} = await sb.from('profiles').select('*').eq('id',currentUser.id).single();
+    if(!profile || pErr){
+      const role = currentUser.email==='faguirrer@gmail.com' ? 'super_admin' : 'player';
+      await sb.from('profiles').upsert({id:currentUser.id, role});
+      profile = {id:currentUser.id, role};
+    }
+    currentProfile = profile;
+
+    if(currentProfile.role==='super_admin'){
+      canEdit=true;
+      view='admin';
+      setupNav(true);
+      render();
+      return;
+    }
+
+    // Check if player record exists
+    let {data:playerRow} = await sb.from('players').select('*').eq('user_id',currentUser.id).single();
+
+    if(playerRow){
+      currentPlayer = playerRow;
+      currentMembership = null;
+      canEdit = true;
+      setupNav(false);
+      await loadPlayerData();
+    } else {
+      // Check membership in another player's account
+      let {data:membership} = await sb.from('player_members').select('*,players(*)').eq('user_id',currentUser.id).single();
+      if(membership && membership.players){
+        currentPlayer = membership.players;
+        currentMembership = membership;
+        canEdit = (membership.role==='editor');
+        setupNav(false);
+        await loadPlayerData();
+      } else {
+        // Check invite token in URL
+        const invite = await checkInviteToken();
+        if(invite){
+          await acceptInvite(invite);
+          return;
+        }
+        // New player — create record
+        currentPlayer = await createNewPlayer();
+        canEdit = true;
+        setupNav(false);
+        await loadPlayerData();
+      }
+    }
+    render();
+  } catch(err) {
+    console.error('loadSession error:', err);
+    // Show error instead of infinite spinner
+    const main = document.getElementById('main');
+    main.innerHTML = '';
+    main.appendChild(h('div',{class:'card',style:{maxWidth:'500px',margin:'60px auto',textAlign:'center'}},
+      h('div',{style:{fontSize:'32px',marginBottom:'12px'}},'⚠️'),
+      h('div',{style:{fontWeight:'600',fontSize:'16px',marginBottom:'8px'}},'Error cargando la sesión'),
+      h('div',{style:{fontSize:'13px',color:'var(--muted)',marginBottom:'20px'}},err.message||'Error desconocido'),
+      h('div',{style:{fontSize:'12px',color:'#94a3b8',marginBottom:'20px'}},'Intenta cerrar sesión y volver a entrar'),
+      ...[(() => {
+        const btn = h('button',{class:'btn btn-primary'},'Cerrar sesión');
+        btn.addEventListener('click', doLogout);
+        return btn;
+      })()]
+    ));
+  }
+}
+
+async function createNewPlayer(){
+  const{data,error}=await sb.from('players').insert({user_id:currentUser.id,email:currentUser.email}).select().single();
+  if(error){console.error(error);return{};}
+  // Seed defaults
+  for(const u of DEFAULT_UNIS)await sb.from('universities').insert({...u,player_id:data.id}).then(()=>{});
+  for(const t of DEFAULT_TIMELINE)await sb.from('timeline').insert({...t,player_id:data.id}).then(()=>{});
+  return data;
+}
+
+async function acceptInvite(invite){
+  // Link user to player
+  await sb.from('player_members').insert({
+    player_id:invite.player_id,user_id:currentUser.id,
+    label:invite.label,label_custom:invite.label_custom,
+    role:invite.role,invited_by:invite.invited_by
+  });
+  await sb.from('invitations').update({accepted:true}).eq('id',invite.id);
+  // Clean URL
+  window.history.replaceState({},'',APP_URL);
+  // Reload session
+  await loadSession();
+}
+
+async function loadPlayerData(){
+  const pid=currentPlayer.id;
+  const[uRes,tRes,mRes,iRes]=await Promise.all([
+    sb.from('universities').select('*').eq('player_id',pid).order('id'),
+    sb.from('timeline').select('*').eq('player_id',pid).order('id'),
+    sb.from('player_members').select('*').eq('player_id',pid),
+    sb.from('invitations').select('*').eq('player_id',pid).eq('accepted',false),
+  ]);
+  unis=uRes.data||[];
+  timeline=tRes.data||[];
+  members=mRes.data||[];
+  pendingInvites=iRes.data||[];
+}
+
+async function loadAdminData(){}
+
+// ══════════════════════════════════════════════════════════
+// NAV
+// ══════════════════════════════════════════════════════════
+function setupNav(isAdmin){
+  const nav=document.getElementById('nav');
+  nav.innerHTML='';
+  const tabs=isAdmin
+    ?[['admin','Admin Panel']]
+    :[['dashboard','Dashboard'],['universities','Universidades'],['timeline','Timeline'],['templates','Templates'],['team','Mi Equipo'],['profile','Mi Perfil']];
+  tabs.forEach(([v,l])=>{
+    const btn=h('button',{class:'nav-btn'+(view===v?' active':''),'data-view':v},l);
+    btn.addEventListener('click',()=>{
+      view=v;
+      document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b===btn));
+      render();
+    });
+    nav.appendChild(btn);
+  });
+
+  // Role badge
+  const rb=document.getElementById('role-badge');
+  const roleCfg={
+    super_admin:{label:'Super Admin',bg:'#1e293b',color:'#fff'},
+    player:{label:'Jugador',bg:'#ede9fe',color:'#7c3aed'},
+    member:{label:currentMembership?.label||'Miembro',bg:'#e0f2fe',color:'#0369a1'},
+  };
+  const rc=roleCfg[currentMembership?'member':currentProfile?.role]||roleCfg.player;
+  rb.textContent=rc.label; rb.style.background=rc.bg; rb.style.color=rc.color;
+
+  // Header sub
+  const sub=document.getElementById('header-sub');
+  sub.textContent=currentPlayer?.name?`${currentPlayer.name} · Clase ${currentPlayer.grad||2026}`:`${currentUser?.email} · Clase 2026`;
+}
+
+// ══════════════════════════════════════════════════════════
+// RENDER ROUTER
+// ══════════════════════════════════════════════════════════
+function render(){
+  const main=document.getElementById('main');
+  main.innerHTML='';
+  const views={dashboard:renderDashboard,universities:renderUniversities,timeline:renderTimeline,templates:renderTemplates,team:renderTeam,profile:renderProfile,admin:renderAdmin};
+  if(views[view])main.appendChild(views[view]());
+}
+
+// ══════════════════════════════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════════════════════════════
+function renderDashboard(){
+  const contacted=unis.filter(u=>u.status!=='Sin contactar').length;
+  const responses=unis.filter(u=>['Respuesta recibida','Visita campus','Oferta recibida','Aceptado'].includes(u.status)).length;
+  const offers=unis.filter(u=>['Oferta recibida','Aceptado'].includes(u.status)).length;
+  const tlDone=timeline.filter(t=>t.status==='Completado').length;
+  const pct=Math.round((contacted/Math.max(unis.length,1))*100);
+  const wrap=h('div',{});
+
+  wrap.appendChild(h('div',{style:{marginBottom:'22px'}},
+    h('div',{style:{fontFamily:"'DM Serif Display',serif",fontSize:'24px',marginBottom:'4px'}},'Dashboard de Reclutamiento'),
+    h('p',{style:{color:'var(--muted)',fontSize:'14px'}},'Temporada 2025–2026 · Miami Shores, FL · Finance / Economics + Soccer')
+  ));
+
+  if(!canEdit){
+    wrap.appendChild(h('div',{class:'readonly-banner'},'👁 Estás viendo este perfil en modo lectura'));
+  }
+
+  const sg=h('div',{class:'grid-stats'});
+  [{icon:'🏛️',num:unis.length,lbl:'Universidades',sub:'en el tracker'},
+   {icon:'📧',num:contacted,lbl:'Contactadas',sub:`de ${unis.length}`},
+   {icon:'✅',num:responses,lbl:'Respuestas',sub:'positivas'},
+   {icon:'🎓',num:offers,lbl:'Ofertas',sub:'de beca'},
+   {icon:'📅',num:`${tlDone}/${timeline.length}`,lbl:'Timeline',sub:'completado'},
+  ].forEach(s=>sg.appendChild(h('div',{class:'stat-card'},h('div',{style:{fontSize:'20px',marginBottom:'8px'}},s.icon),h('div',{class:'stat-num'},String(s.num)),h('div',{class:'stat-lbl'},s.lbl),h('div',{class:'stat-sub'},s.sub))));
+  wrap.appendChild(sg);
+
+  wrap.appendChild(h('div',{class:'card',style:{marginBottom:'18px'}},
+    h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'8px'}},
+      h('span',{style:{fontSize:'13px',fontWeight:'600'}},'Progreso de contactos'),
+      h('span',{style:{fontSize:'13px',color:'var(--accent)',fontWeight:'600'}},`${pct}%`)
+    ),
+    h('div',{class:'progress-track'},h('div',{class:'progress-fill',style:{width:pct+'%'}}))
+  ));
+
+  const dlCard=h('div',{class:'card',style:{marginBottom:'18px'}});
+  dlCard.appendChild(h('div',{style:{fontSize:'13px',fontWeight:'600',color:'#dc2626',marginBottom:'12px'}},'🔴 Deadlines críticos'));
+  timeline.filter(t=>t.priority==='Crítico').forEach(t=>{
+    const cfg=TL_CFG[t.status]||TL_CFG.Pendiente;
+    dlCard.appendChild(h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'9px 0',borderBottom:'1px solid #f1f5f9'}},
+      h('div',{},h('div',{style:{fontSize:'13px',fontWeight:'500'}},t.task),h('div',{style:{fontSize:'11px',color:'var(--muted)',marginTop:'2px'}},t.date)),
+      h('span',{class:'badge',style:{background:cfg.bg,color:cfg.color}},t.status)
+    ));
+  });
+  wrap.appendChild(dlCard);
+
+  const recCard=h('div',{class:'card'});
+  recCard.appendChild(h('div',{style:{fontSize:'13px',fontWeight:'600',marginBottom:'12px'}},'🏛️ Últimas actualizadas'));
+  const recent=unis.filter(u=>u.status!=='Sin contactar').slice(0,5);
+  if(!recent.length)recCard.appendChild(h('p',{style:{color:'#94a3b8',fontSize:'13px'}},'¡Empieza contactando universidades!'));
+  else recent.forEach(u=>{
+    const cfg=STATUS_CFG[u.status]||STATUS_CFG['Sin contactar'];
+    recCard.appendChild(h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'8px 0',borderBottom:'1px solid #f1f5f9'}},
+      h('div',{},h('div',{style:{fontSize:'13px',fontWeight:'500'}},u.name),h('div',{style:{fontSize:'11px',color:'var(--muted)'}},([u.coach,u.last_contact]).filter(Boolean).join(' · '))),
+      h('span',{class:'badge',style:{background:cfg.bg,color:cfg.color}},u.status)
+    ));
+  });
+  wrap.appendChild(recCard);
+  return wrap;
+}
+
+// ══════════════════════════════════════════════════════════
+// UNIVERSITIES
+// ══════════════════════════════════════════════════════════
+function renderUniversities(){
+  const wrap=h('div',{});
+  const hdr=h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'18px',flexWrap:'wrap',gap:'10px'}});
+  hdr.appendChild(h('div',{},
+    h('div',{class:'section-title'},'Universidades'),
+    h('p',{style:{color:'var(--muted)',fontSize:'14px'}},canEdit?'Clic en ✏️ Editar para actualizar datos directamente':'Modo solo lectura')
+  ));
+  if(canEdit){
+    const addBtn=h('button',{class:'btn btn-primary'},'+ Agregar');
+    addBtn.addEventListener('click',openAddUniModal);
+    hdr.appendChild(addBtn);
+  }
+  wrap.appendChild(hdr);
+
+  if(!canEdit)wrap.appendChild(h('div',{class:'readonly-banner'},'👁 Solo lectura — no puedes editar universidades'));
+
+  const filters=h('div',{style:{display:'flex',gap:'10px',marginBottom:'16px',flexWrap:'wrap',alignItems:'center'}});
+  const si=h('input',{class:'input',style:{width:'220px'},type:'text',placeholder:'Buscar...'});
+  si.value=searchQ; si.addEventListener('input',e=>{searchQ=e.target.value;renderUniList(list);});
+  const ss=h('select',{class:'input',style:{width:'190px'}});
+  ['Todos',...Object.keys(STATUS_CFG)].forEach(s=>{const o=h('option',{value:s},s);if(s===filterStatus)o.selected=true;ss.appendChild(o);});
+  ss.addEventListener('change',e=>{filterStatus=e.target.value;renderUniList(list);});
+  filters.appendChild(si);filters.appendChild(ss);
+
+  // Show player programs as filter chips
+  let playerPrograms=[];
+  try{ playerPrograms=JSON.parse(currentPlayer?.programs||'[]'); }catch{}
+  if(playerPrograms.length){
+    const chipWrap=h('div',{style:{display:'flex',gap:'6px',flexWrap:'wrap',alignItems:'center'}});
+    chipWrap.appendChild(h('span',{style:{fontSize:'11px',color:'#94a3b8',fontWeight:'600'}},'Tus programas:'));
+    playerPrograms.forEach(p=>{
+      chipWrap.appendChild(h('span',{class:'badge',style:{background:'#ede9fe',color:'#7c3aed',fontSize:'11px'}},p));
+    });
+    filters.appendChild(chipWrap);
+  }
+  wrap.appendChild(filters);
+  const list=h('div',{});wrap.appendChild(list);renderUniList(list);
+  return wrap;
+}
+
+function renderUniList(container){
+  // Get player's selected programs for smart filter
+  let playerPrograms=[];
+  try{ playerPrograms=JSON.parse(currentPlayer?.programs||'[]'); }catch{}
+
+  container.innerHTML='';
+  const filtered=unis.filter(u=>{
+    const q=searchQ.toLowerCase();
+    const matchQ=!q||u.name.toLowerCase().includes(q)||(u.coach||'').toLowerCase().includes(q)||(u.program||'').toLowerCase().includes(q);
+    const matchS=filterStatus==='Todos'||u.status===filterStatus;
+    // Program filter: if player has programs selected, show matching unis first (don't hide, just sort)
+    return matchQ&&matchS;
+  });
+
+  // Sort: program match first (if player has programs), then alphabetically by name
+  filtered.sort((a,b)=>{
+    if(playerPrograms.length){
+      const aMatch=playerPrograms.some(p=>(a.program||'').toLowerCase().includes(p.toLowerCase()));
+      const bMatch=playerPrograms.some(p=>(b.program||'').toLowerCase().includes(p.toLowerCase()));
+      if(aMatch&&!bMatch)return -1;
+      if(!aMatch&&bMatch)return 1;
+    }
+    return a.name.localeCompare(b.name);
+  });
+
+  filtered.forEach(u=>{
+    // Add match indicator if player has programs
+    const isMatch=playerPrograms.length&&playerPrograms.some(p=>(u.program||'').toLowerCase().includes(p.toLowerCase()));
+    container.appendChild(makeUniRow(u,container,isMatch));
+  });
+}
+
+function makeUniRow(u,container,isMatch=false){
+  const isExp=expandedId===u.id;
+  const cfg=STATUS_CFG[u.status]||STATUS_CFG['Sin contactar'];
+  const row=h('div',{class:'uni-row'+(isExp?' expanded':'')});
+  const top=h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:'12px',flexWrap:'wrap'}});
+  const left=h('div',{style:{flex:'1',minWidth:'200px'}});
+  const tr=h('div',{style:{display:'flex',alignItems:'center',gap:'8px',marginBottom:'4px',flexWrap:'wrap'}});
+  tr.appendChild(h('span',{style:{fontWeight:'600',fontSize:'15px'}},u.name));
+  tr.appendChild(h('span',{class:'badge',style:{background:'#f1f5f9',color:'#475569'}},u.division));
+  if(u.priority==='Alta')tr.appendChild(h('span',{class:'badge',style:{background:'#fef3c7',color:'#92400e'}},'Alta'));
+  if(isMatch)tr.appendChild(h('span',{class:'badge',style:{background:'#d1fae5',color:'#047857'}},'✓ Programa match'));
+  left.appendChild(tr);
+  const meta=h('div',{style:{fontSize:'12px',color:'var(--muted)',display:'flex',gap:'14px',flexWrap:'wrap'}});
+  meta.appendChild(h('span',{},`🎓 ${u.program||'—'}`));
+  meta.appendChild(h('span',{},`📍 ${u.state}${u.conference?' · '+u.conference:''}`));
+  if(u.coach&&u.coach!=='Por confirmar')meta.appendChild(h('span',{},`👤 ${u.coach}`));
+  if(u.last_contact)meta.appendChild(h('span',{},`📅 ${u.last_contact}`));
+  left.appendChild(meta);
+  if(!isExp){
+    const contacts=h('div',{style:{marginTop:'5px',display:'flex',gap:'12px',flexWrap:'wrap'}});
+    if(u.coach_email)contacts.appendChild(h('a',{href:`mailto:${u.coach_email}`,style:{fontSize:'12px'}},`✉ ${u.coach_email}`));
+    if(u.phone)contacts.appendChild(h('span',{style:{fontSize:'12px',color:'var(--muted)'}},`📞 ${u.phone}`));
+    if(u.portal)contacts.appendChild(h('a',{href:u.portal,target:'_blank',style:{fontSize:'12px',color:'#0ea5e9'}},'🔗 Portal'));
+    left.appendChild(contacts);
+    if(u.notes)left.appendChild(h('div',{style:{marginTop:'5px',fontSize:'12px',color:'#475569',background:'#fafafa',padding:'5px 9px',borderRadius:'5px'}},`📝 ${u.notes}`));
+  }
+  top.appendChild(left);
+  const right=h('div',{style:{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:'7px'}});
+  if(canEdit){
+    const ssel=h('select',{class:'status-select',style:{background:cfg.bg,color:cfg.color}});
+    Object.keys(STATUS_CFG).forEach(s=>{const o=h('option',{value:s},s);if(s===u.status)o.selected=true;ssel.appendChild(o);});
+    ssel.addEventListener('change',async e=>{
+      u.status=e.target.value;
+      if(u.status!=='Sin contactar'&&!u.last_contact)u.last_contact=todayStr();
+      await sb.from('universities').update({status:u.status,last_contact:u.last_contact}).eq('id',u.id);
+      toast('Estado actualizado ✓');
+      const sc=STATUS_CFG[u.status]; ssel.style.background=sc.bg;ssel.style.color=sc.color;
+    });
+    right.appendChild(ssel);
+  } else {
+    right.appendChild(h('span',{class:'badge',style:{background:cfg.bg,color:cfg.color}},u.status));
+  }
+  const btnRow=h('div',{style:{display:'flex',gap:'6px'}});
+  if(canEdit){
+    const editBtn=h('button',{class:'btn btn-sm'},isExp?'▲ Cerrar':'✏️ Editar');
+    editBtn.addEventListener('click',()=>{expandedId=isExp?null:u.id;container.innerHTML='';renderUniList(container);});
+    btnRow.appendChild(editBtn);
+  }
+  const emailBtn=h('button',{class:'btn btn-sm'},'📋 Email');
+  emailBtn.addEventListener('click',()=>{
+    const body=TEMPLATES.initial.body.replace(/\[APELLIDO\]/g,(u.coach||'Coach').split(' ').pop()).replace(/\[UNIVERSIDAD\]/g,u.name);
+    navigator.clipboard.writeText(`Asunto: ${TEMPLATES.initial.subject}\n\n${body}`);
+    toast('Email copiado');
+  });
+  btnRow.appendChild(emailBtn);
+  right.appendChild(btnRow);
+  top.appendChild(right);row.appendChild(top);
+
+  if(isExp&&canEdit){
+    const form=h('div',{style:{marginTop:'16px',paddingTop:'16px',borderTop:'1px solid #f1f5f9'}});
+    const grid=h('div',{class:'grid-2'});
+    [['name','Universidad'],['coach','Coach'],['coach_email','Email Coach'],['phone','Teléfono'],['conference','Conferencia'],['state','Estado'],['program','Programa'],['last_contact','Último contacto']].forEach(([field,label])=>{
+      const cell=h('div',{});cell.appendChild(h('div',{class:'label'},label));
+      const ef=makeEditable(u[field]||'',label,async val=>{u[field]=val;await sb.from('universities').update({[field]:val}).eq('id',u.id);toast('Guardado ✓');});
+      ef.style.fontSize='13px';cell.appendChild(ef);grid.appendChild(cell);
+    });
+    const d1=h('div',{});d1.appendChild(h('div',{class:'label'},'División'));
+    const ds=h('select',{class:'input',style:{fontSize:'12px'}});
+    ['NCAA D-I','NCAA D-II','NCAA D-III','NAIA','NJCAA'].forEach(d=>{const o=h('option',{value:d},d);if(d===u.division)o.selected=true;ds.appendChild(o);});
+    ds.addEventListener('change',async e=>{u.division=e.target.value;await sb.from('universities').update({division:u.division}).eq('id',u.id);toast('Guardado ✓');});
+    d1.appendChild(ds);grid.appendChild(d1);
+    const d2=h('div',{});d2.appendChild(h('div',{class:'label'},'Prioridad'));
+    const ps=h('select',{class:'input',style:{fontSize:'12px'}});
+    ['Alta','Media','Baja'].forEach(p=>{const o=h('option',{value:p},p);if(p===u.priority)o.selected=true;ps.appendChild(o);});
+    ps.addEventListener('change',async e=>{u.priority=e.target.value;await sb.from('universities').update({priority:u.priority}).eq('id',u.id);toast('Guardado ✓');});
+    d2.appendChild(ps);grid.appendChild(d2);
+    form.appendChild(grid);
+    const pc=h('div',{style:{marginTop:'14px'}});pc.appendChild(h('div',{class:'label'},'Portal atlético (URL)'));
+    const ef2=makeEditable(u.portal||'','https://...',async val=>{u.portal=val;await sb.from('universities').update({portal:val}).eq('id',u.id);toast('Guardado ✓');});
+    ef2.style.fontSize='13px';pc.appendChild(ef2);
+    if(u.portal)pc.appendChild(h('a',{href:u.portal,target:'_blank',style:{fontSize:'11px',color:'#0ea5e9',marginTop:'3px',display:'inline-block'}},'Abrir ↗'));
+    form.appendChild(pc);
+    const nc=h('div',{style:{marginTop:'14px'}});nc.appendChild(h('div',{class:'label'},'Notas'));
+    const ef3=makeEditable(u.notes||'','Agregar notas...',async val=>{u.notes=val;await sb.from('universities').update({notes:val}).eq('id',u.id);toast('Guardado ✓');},true);
+    ef3.style.fontSize='13px';nc.appendChild(ef3);form.appendChild(nc);
+    const actions=h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:'16px'}});
+    const delBtn=h('button',{class:'btn btn-danger'},'🗑 Eliminar');
+    delBtn.addEventListener('click',async()=>{
+      if(!confirm(`¿Eliminar ${u.name}?`))return;
+      await sb.from('universities').delete().eq('id',u.id);
+      unis=unis.filter(x=>x.id!==u.id);expandedId=null;toast('Eliminada');container.innerHTML='';renderUniList(container);
+    });
+    const doneBtn=h('button',{class:'btn btn-done'},'Listo ✓');
+    doneBtn.addEventListener('click',()=>{expandedId=null;container.innerHTML='';renderUniList(container);});
+    actions.appendChild(delBtn);actions.appendChild(doneBtn);form.appendChild(actions);
+    row.appendChild(form);
+  }
+  return row;
+}
+
+function openAddUniModal(){
+  const draft={id:Date.now(),player_id:currentPlayer.id,name:'',division:'NCAA D-I',conference:'',state:'',program:'Finance / Economics',coach:'',coach_email:'',phone:'',portal:'',status:'Sin contactar',priority:'Media',last_contact:'',notes:''};
+  const form=h('div',{});const grid=h('div',{class:'grid-2'});
+  [['name','Universidad *'],['coach','Coach'],['coach_email','Email Coach'],['phone','Teléfono'],['conference','Conferencia'],['state','Estado (ej: FL)'],['program','Programa'],['portal','Portal (URL)']].forEach(([k,l])=>{
+    const cell=h('div',{});cell.appendChild(h('div',{class:'label'},l));
+    const inp=h('input',{class:'input',type:'text',placeholder:l});
+    inp.addEventListener('input',e=>draft[k]=e.target.value);cell.appendChild(inp);grid.appendChild(cell);
+  });
+  form.appendChild(grid);
+  const dr=h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'14px',marginTop:'14px'}});
+  const d1=h('div',{});d1.appendChild(h('div',{class:'label'},'División'));
+  const ds=h('select',{class:'input',style:{fontSize:'12px'}});
+  ['NCAA D-I','NCAA D-II','NCAA D-III','NAIA','NJCAA'].forEach(d=>{const o=h('option',{value:d},d);if(d===draft.division)o.selected=true;ds.appendChild(o);});
+  ds.addEventListener('change',e=>draft.division=e.target.value);d1.appendChild(ds);dr.appendChild(d1);
+  const d2=h('div',{});d2.appendChild(h('div',{class:'label'},'Prioridad'));
+  const ps=h('select',{class:'input',style:{fontSize:'12px'}});
+  ['Alta','Media','Baja'].forEach(p=>{const o=h('option',{value:p},p);if(p===draft.priority)o.selected=true;ps.appendChild(o);});
+  ps.addEventListener('change',e=>draft.priority=e.target.value);d2.appendChild(ps);dr.appendChild(d2);
+  form.appendChild(dr);
+  const sb2=h('button',{class:'btn btn-primary',style:{marginTop:'20px',width:'100%'}},'Agregar');
+  sb2.addEventListener('click',async()=>{
+    if(!draft.name.trim()){toast('El nombre es requerido',true);return;}
+    const{error}=await sb.from('universities').insert(draft);
+    if(error){toast('Error: '+error.message,true);return;}
+    unis.push(draft);closeModal();render();toast(`${draft.name} agregada ✓`);
+  });
+  form.appendChild(sb2);
+  openModal('Nueva Universidad',form);
+}
+
+// ══════════════════════════════════════════════════════════
+// TIMELINE
+// ══════════════════════════════════════════════════════════
+function renderTimeline(){
+  const wrap=h('div',{});
+  const hdr=h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'22px',flexWrap:'wrap',gap:'10px'}});
+  hdr.appendChild(h('div',{},h('div',{class:'section-title'},'Timeline del Proceso'),h('p',{style:{color:'var(--muted)',fontSize:'14px'}},canEdit?'Clic en cualquier texto para editar':'Modo solo lectura')));
+  if(canEdit){const ab=h('button',{class:'btn btn-primary'},'+ Agregar tarea');ab.addEventListener('click',openAddTlModal);hdr.appendChild(ab);}
+  wrap.appendChild(hdr);
+  if(!canEdit)wrap.appendChild(h('div',{class:'readonly-banner'},'👁 Solo lectura'));
+  const card=h('div',{class:'card',style:{padding:'8px 24px'}});
+  let lastMonth='';
+  timeline.forEach(t=>{
+    const cfg=TL_CFG[t.status]||TL_CFG.Pendiente;
+    if(t.month!==lastMonth){card.appendChild(h('div',{class:'month-header'},t.month));lastMonth=t.month;}
+    const row=h('div',{class:'tl-row',style:{alignItems:'center'}});
+    row.appendChild(h('div',{class:'tl-dot',style:{background:cfg.bg,color:cfg.color}},cfg.icon));
+    const info=h('div',{style:{flex:'1'}});
+    const infoTop=h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'10px',flexWrap:'wrap'}});
+    const left=h('div',{style:{flex:'1'}});
+    const taskEl=makeEditable(t.task,'Descripción',async val=>{t.task=val;await sb.from('timeline').update({task:val}).eq('id',t.id);toast('Guardado ✓');});
+    taskEl.style.cssText='font-size:14px;font-weight:'+(t.priority==='Crítico'?'700':'500')+';color:'+(t.priority==='Crítico'?'#dc2626':'var(--navy)')+';display:block;margin-bottom:3px';
+    left.appendChild(taskEl);
+    const metaRow=h('div',{style:{display:'flex',gap:'10px',alignItems:'center',flexWrap:'wrap'}});
+    const dateEl=makeEditable(t.date,'Fecha',async val=>{t.date=val;t.month=val.split(',')[0].trim();await sb.from('timeline').update({date:val,month:t.month}).eq('id',t.id);toast('Guardado ✓');render();});
+    dateEl.style.cssText='font-size:11px;color:#94a3b8';metaRow.appendChild(dateEl);
+    metaRow.appendChild(h('span',{style:{fontSize:'11px',color:'#cbd5e1'}},'·'));
+    const ownerEl=makeEditable(t.owner,'Owner',async val=>{t.owner=val;await sb.from('timeline').update({owner:val}).eq('id',t.id);toast('Guardado ✓');});
+    ownerEl.style.cssText='font-size:11px;color:#94a3b8';metaRow.appendChild(ownerEl);
+    if(canEdit){
+      const priSel=h('select',{class:'status-select',style:{fontSize:'10px',padding:'2px 18px 2px 6px',background:t.priority==='Crítico'?'#fee2e2':t.priority==='Alta'?'#fef3c7':'#f1f5f9',color:t.priority==='Crítico'?'#dc2626':t.priority==='Alta'?'#92400e':'#64748b',borderRadius:'99px'}});
+      ['Alta','Media','Baja','Crítico'].forEach(p=>{const o=h('option',{value:p},p);if(p===t.priority)o.selected=true;priSel.appendChild(o);});
+      priSel.addEventListener('change',async e=>{t.priority=e.target.value;await sb.from('timeline').update({priority:t.priority}).eq('id',t.id);toast('Guardado ✓');render();});
+      metaRow.appendChild(priSel);
+    }
+    left.appendChild(metaRow);infoTop.appendChild(left);
+    const right2=h('div',{style:{display:'flex',gap:'8px',alignItems:'center'}});
+    if(canEdit){
+      const sel=h('select',{class:'status-select',style:{background:cfg.bg,color:cfg.color}});
+      Object.keys(TL_CFG).forEach(s=>{const o=h('option',{value:s},s);if(s===t.status)o.selected=true;sel.appendChild(o);});
+      sel.addEventListener('change',async e=>{t.status=e.target.value;await sb.from('timeline').update({status:t.status}).eq('id',t.id);toast('✓');render();});
+      right2.appendChild(sel);
+      const delBtn=h('button',{style:{background:'none',border:'none',color:'#cbd5e1',cursor:'pointer',fontSize:'16px',lineHeight:'1'}},'×');
+      delBtn.addEventListener('mouseenter',()=>delBtn.style.color='#ef4444');
+      delBtn.addEventListener('mouseleave',()=>delBtn.style.color='#cbd5e1');
+      delBtn.addEventListener('click',async()=>{
+        if(!confirm(`¿Eliminar "${t.task}"?`))return;
+        await sb.from('timeline').delete().eq('id',t.id);
+        timeline=timeline.filter(x=>x.id!==t.id);toast('Eliminado');render();
+      });
+      right2.appendChild(delBtn);
+    } else {
+      right2.appendChild(h('span',{class:'badge',style:{background:cfg.bg,color:cfg.color}},t.status));
+    }
+    infoTop.appendChild(right2);info.appendChild(infoTop);row.appendChild(info);card.appendChild(row);
+  });
+  wrap.appendChild(card);return wrap;
+}
+
+function openAddTlModal(){
+  const draft={id:Date.now(),player_id:currentPlayer.id,month:'',date:'',task:'',owner:'Jugador',status:'Pendiente',priority:'Alta'};
+  const form=h('div',{});const grid=h('div',{class:'grid-2'});
+  [['task','Tarea *'],['date','Fecha (ej: Nov 1, 2025)'],['month','Mes (ej: Nov 2025)'],['owner','Responsable']].forEach(([k,l])=>{
+    const cell=h('div',{});cell.appendChild(h('div',{class:'label'},l));
+    const inp=h('input',{class:'input',type:'text',placeholder:l});
+    inp.addEventListener('input',e=>draft[k]=e.target.value);cell.appendChild(inp);grid.appendChild(cell);
+  });
+  form.appendChild(grid);
+  const dr=h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'14px',marginTop:'14px'}});
+  const s1=h('div',{});s1.appendChild(h('div',{class:'label'},'Estado'));
+  const ss=h('select',{class:'input',style:{fontSize:'12px'}});
+  Object.keys(TL_CFG).forEach(s=>{const o=h('option',{value:s},s);if(s===draft.status)o.selected=true;ss.appendChild(o);});
+  ss.addEventListener('change',e=>draft.status=e.target.value);s1.appendChild(ss);dr.appendChild(s1);
+  const p1=h('div',{});p1.appendChild(h('div',{class:'label'},'Prioridad'));
+  const ps=h('select',{class:'input',style:{fontSize:'12px'}});
+  ['Alta','Media','Baja','Crítico'].forEach(p=>{const o=h('option',{value:p},p);if(p===draft.priority)o.selected=true;ps.appendChild(o);});
+  ps.addEventListener('change',e=>draft.priority=e.target.value);p1.appendChild(ps);dr.appendChild(p1);
+  form.appendChild(dr);
+  const sb2=h('button',{class:'btn btn-primary',style:{marginTop:'20px',width:'100%'}},'Agregar tarea');
+  sb2.addEventListener('click',async()=>{
+    if(!draft.task.trim()){toast('La descripción es requerida',true);return;}
+    if(!draft.month&&draft.date)draft.month=draft.date.split(',')[0].trim();
+    const{error}=await sb.from('timeline').insert(draft);
+    if(error){toast('Error: '+error.message,true);return;}
+    timeline.push(draft);closeModal();render();toast('Tarea agregada ✓');
+  });
+  form.appendChild(sb2);
+  openModal('Nueva Tarea',form);
+}
+
+// ══════════════════════════════════════════════════════════
+// TEMPLATES
+// ══════════════════════════════════════════════════════════
+function renderTemplates(){
+  const wrap=h('div',{});
+  wrap.appendChild(h('div',{style:{marginBottom:'22px'}},h('div',{class:'section-title'},'Templates de Email'),h('p',{style:{color:'var(--muted)',fontSize:'14px'}},'Reemplaza los [CORCHETES] antes de enviar')));
+  const tabs=h('div',{class:'template-tabs'});
+  Object.entries(TEMPLATES).forEach(([k,t])=>{
+    const btn=h('button',{class:'btn '+(activeTpl===k?'btn-primary':'btn-outline'),style:{fontSize:'13px'}},t.label);
+    btn.addEventListener('click',()=>{activeTpl=k;render();});tabs.appendChild(btn);
+  });
+  wrap.appendChild(tabs);
+  const t=TEMPLATES[activeTpl];
+  const card=h('div',{class:'card'});
+  const ch=h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'16px'}});
+  ch.appendChild(h('div',{style:{fontWeight:'600',fontSize:'16px'}},t.label));
+  const ca=h('button',{class:'btn btn-sm'},'📋 Copiar completo');
+  ca.addEventListener('click',()=>{navigator.clipboard.writeText(`Asunto: ${t.subject}\n\n${t.body}`);toast('Template copiado');});
+  ch.appendChild(ca);card.appendChild(ch);
+  const sb2=h('div',{style:{marginBottom:'14px'}});sb2.appendChild(h('div',{class:'label'},'Asunto'));
+  const sbox=h('div',{style:{background:'#f1f5f9',border:'1px solid var(--border)',borderRadius:'8px',padding:'10px 14px',fontSize:'13px',display:'flex',justifyContent:'space-between',alignItems:'center',gap:'10px'}});
+  sbox.appendChild(h('span',{},t.subject));
+  const cs=h('button',{class:'btn btn-sm'},'Copiar');
+  cs.addEventListener('click',()=>{navigator.clipboard.writeText(t.subject);toast('Asunto copiado');});
+  sbox.appendChild(cs);sb2.appendChild(sbox);card.appendChild(sb2);
+  card.appendChild(h('div',{class:'label'},'Cuerpo'));
+  card.appendChild(h('div',{class:'tpl-body'},t.body));
+  card.appendChild(h('div',{style:{marginTop:'16px',background:'#fffbeb',border:'1px solid #fde68a',borderRadius:'8px',padding:'12px 16px',fontSize:'12px',color:'#92400e'}},'💡 Reemplaza todos los [CORCHETES] antes de enviar.'));
+  wrap.appendChild(card);return wrap;
+}
+
+// ══════════════════════════════════════════════════════════
+// TEAM (MI EQUIPO)
+// ══════════════════════════════════════════════════════════
+function renderTeam(){
+  const wrap=h('div',{});
+  wrap.appendChild(h('div',{style:{marginBottom:'22px'}},
+    h('div',{class:'section-title'},'Mi Equipo'),
+    h('p',{style:{color:'var(--muted)',fontSize:'14px'}},'Invita a tu familia para que puedan ver o editar tu proceso')
+  ));
+
+  // Invite form
+  const iCard=h('div',{class:'card',style:{marginBottom:'20px'}});
+  iCard.appendChild(h('div',{style:{fontSize:'13px',fontWeight:'600',marginBottom:'14px'}},'✉ Enviar invitación'));
+  const grid=h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'12px',marginBottom:'12px'}});
+
+  const emailCell=h('div',{style:{gridColumn:'1/-1'}});emailCell.appendChild(h('div',{class:'label'},'Email del invitado'));
+  const emailInp=h('input',{class:'input',type:'email',placeholder:'email@ejemplo.com'});
+  emailCell.appendChild(emailInp);grid.appendChild(emailCell);
+
+  const labelCell=h('div',{});labelCell.appendChild(h('div',{class:'label'},'Relación'));
+  const labelSel=h('select',{class:'input',style:{fontSize:'12px'}});
+  ['Parent','Coach','Friend','Other'].forEach(l=>{labelSel.appendChild(h('option',{value:l},l));});
+  labelCell.appendChild(labelSel);grid.appendChild(labelCell);
+
+  // Custom label (shown only if Other)
+  const customCell=h('div',{});customCell.appendChild(h('div',{class:'label'},'Especificar relación'));
+  const customInp=h('input',{class:'input',type:'text',placeholder:'Ej: Entrenador privado'});
+  customInp.disabled=true;customCell.appendChild(customInp);grid.appendChild(customCell);
+  labelSel.addEventListener('change',()=>{customInp.disabled=labelSel.value!=='Other';});
+
+  const roleCell=h('div',{});roleCell.appendChild(h('div',{class:'label'},'Permiso'));
+  const roleSel=h('select',{class:'input',style:{fontSize:'12px'}});
+  [['viewer','Solo ver'],['editor','Ver y editar']].forEach(([v,l])=>{roleSel.appendChild(h('option',{value:v},l));});
+  roleCell.appendChild(roleSel);grid.appendChild(roleCell);
+
+  iCard.appendChild(grid);
+
+  const sendBtn=h('button',{class:'btn btn-accent'},'Enviar invitación');
+  sendBtn.addEventListener('click',async()=>{
+    const email=emailInp.value.trim();
+    if(!email){toast('Escribe un email',true);return;}
+    sendBtn.disabled=true;sendBtn.textContent='Enviando...';
+    const token=crypto.randomUUID();
+    const{error}=await sb.from('invitations').insert({
+      player_id:currentPlayer.id,invited_by:currentUser.id,
+      email,label:labelSel.value,
+      label_custom:labelSel.value==='Other'?customInp.value:'',
+      role:roleSel.value,token
+    });
+    sendBtn.disabled=false;sendBtn.textContent='Enviar invitación';
+    if(error){toast('Error: '+error.message,true);return;}
+    const inviteUrl=`${APP_URL}?invite=${token}`;
+    // Copy link to clipboard
+    navigator.clipboard.writeText(inviteUrl);
+    toast('¡Invitación creada! Link copiado al portapapeles');
+    emailInp.value='';
+    await loadPlayerData();render();
+  });
+  iCard.appendChild(sendBtn);
+  iCard.appendChild(h('p',{style:{fontSize:'11px',color:'#94a3b8',marginTop:'8px'}},'El link de invitación se copia al portapapeles. Compártelo por WhatsApp o email.'));
+  wrap.appendChild(iCard);
+
+  // Current members
+  if(members.length){
+    const mCard=h('div',{class:'card',style:{marginBottom:'16px'}});
+    mCard.appendChild(h('div',{style:{fontSize:'13px',fontWeight:'600',marginBottom:'12px'}},`👥 Miembros activos (${members.length})`));
+    members.forEach(m=>{
+      const lbl=m.label==='Other'&&m.label_custom?m.label_custom:m.label;
+      const lc=LABEL_COLORS[m.label]||LABEL_COLORS.Other;
+      const row=h('div',{class:'member-row'});
+      row.appendChild(h('div',{class:'member-avatar'},initials(m.user_id)));
+      const info=h('div',{style:{flex:'1'}});
+      info.appendChild(h('div',{style:{fontSize:'13px',fontWeight:'500'}},m.user_id));
+      info.appendChild(h('div',{style:{display:'flex',gap:'8px',marginTop:'4px'}},
+        h('span',{class:'badge',style:{background:lc.bg,color:lc.color}},lbl),
+        h('span',{class:'badge',style:{background:m.role==='editor'?'#d1fae5':'#f1f5f9',color:m.role==='editor'?'#047857':'#64748b'}},m.role==='editor'?'Editor':'Solo ver')
+      ));
+      row.appendChild(info);
+      const delBtn=h('button',{class:'btn btn-danger'},'Remover');
+      delBtn.addEventListener('click',async()=>{
+        if(!confirm('¿Remover acceso?'))return;
+        await sb.from('player_members').delete().eq('id',m.id);
+        members=members.filter(x=>x.id!==m.id);render();toast('Acceso removido');
+      });
+      row.appendChild(delBtn);
+      mCard.appendChild(row);
+    });
+    wrap.appendChild(mCard);
+  }
+
+  // Pending invites
+  if(pendingInvites.length){
+    const pCard=h('div',{class:'card'});
+    pCard.appendChild(h('div',{style:{fontSize:'13px',fontWeight:'600',marginBottom:'12px'}},`⏳ Invitaciones pendientes (${pendingInvites.length})`));
+    pendingInvites.forEach(inv=>{
+      const lbl=inv.label==='Other'&&inv.label_custom?inv.label_custom:inv.label;
+      const lc=LABEL_COLORS[inv.label]||LABEL_COLORS.Other;
+      const row=h('div',{class:'invite-row'});
+      const info=h('div',{style:{flex:'1'}});
+      info.appendChild(h('div',{style:{fontSize:'13px',fontWeight:'500'}},inv.email));
+      info.appendChild(h('div',{style:{display:'flex',gap:'8px',marginTop:'4px'}},
+        h('span',{class:'badge',style:{background:lc.bg,color:lc.color}},lbl),
+        h('span',{class:'badge',style:{background:'#f1f5f9',color:'#64748b'}},inv.role==='editor'?'Editor':'Solo ver')
+      ));
+      info.appendChild(h('div',{style:{fontSize:'11px',color:'#94a3b8',marginTop:'3px'}},`Expira: ${new Date(inv.expires_at).toLocaleDateString('es-US')}`));
+      row.appendChild(info);
+      const copyBtn=h('button',{class:'btn btn-sm'},'📋 Copiar link');
+      copyBtn.addEventListener('click',()=>{
+        navigator.clipboard.writeText(`${APP_URL}?invite=${inv.token}`);
+        toast('Link copiado');
+      });
+      const cancelBtn=h('button',{class:'btn btn-danger',style:{marginLeft:'8px'}},'Cancelar');
+      cancelBtn.addEventListener('click',async()=>{
+        await sb.from('invitations').delete().eq('id',inv.id);
+        pendingInvites=pendingInvites.filter(x=>x.id!==inv.id);render();toast('Invitación cancelada');
+      });
+      const btnWrap=h('div',{style:{display:'flex',alignItems:'center'}});
+      btnWrap.appendChild(copyBtn);btnWrap.appendChild(cancelBtn);row.appendChild(btnWrap);
+      pCard.appendChild(row);
+    });
+    wrap.appendChild(pCard);
+  }
+
+  if(!members.length&&!pendingInvites.length){
+    wrap.appendChild(h('div',{class:'card',style:{textAlign:'center',padding:'40px',color:'var(--muted)',fontSize:'13px'}},'Aún no hay miembros en tu equipo. Envía tu primera invitación arriba.'));
+  }
+  return wrap;
+}
+
+// ══════════════════════════════════════════════════════════
+// PROFILE
+// ══════════════════════════════════════════════════════════
+const PROGRAM_OPTIONS = [
+  'Finance','Economics','Business Administration','Accounting',
+  'Marketing','Management','International Business',
+  'Entrepreneurship','Data Analytics','Computer Science',
+];
+
+function renderProfile(){
+  const wrap=h('div',{});
+  wrap.appendChild(h('div',{style:{marginBottom:'22px'}},
+    h('div',{class:'section-title'},'Mi Perfil de Jugador'),
+    h('p',{style:{color:'var(--muted)',fontSize:'14px'}},`Cuenta: ${currentUser?.email}`)
+  ));
+  const card=h('div',{class:'card',style:{maxWidth:'680px'}});
+  const local={...currentPlayer};
+  // Parse programs
+  let selectedPrograms=[];
+  try{ selectedPrograms=JSON.parse(local.programs||'[]'); }catch{ selectedPrograms=[]; }
+
+  const grid=h('div',{class:'grid-2'});
+  [['name','Nombre completo','text'],['position','Posición','text'],['school','Escuela','text'],
+   ['gpa','GPA','text'],['grad','Año graduación','text'],['city','Ciudad','text'],
+   ['phone','Teléfono','text'],['email','Email personal','email']
+  ].forEach(([k,l,type])=>{
+    const cell=h('div',{});cell.appendChild(h('div',{class:'label'},l));
+    const inp=h('input',{class:'input',type,placeholder:l,disabled:!canEdit});
+    inp.value=local[k]||'';inp.addEventListener('input',e=>local[k]=e.target.value);
+    cell.appendChild(inp);grid.appendChild(cell);
+  });
+  card.appendChild(grid);
+
+  // ── Programs multiselect ──────────────────────────────
+  const progSection=h('div',{style:{marginTop:'20px'}});
+  progSection.appendChild(h('div',{class:'label'},'Programas de interés (Bachelor\'s)'));
+  progSection.appendChild(h('p',{style:{fontSize:'12px',color:'var(--muted)',marginBottom:'10px',marginTop:'2px'}},'Selecciona los programas que le interesan — se usarán para filtrar universidades'));
+
+  const tagsWrap=h('div',{style:{display:'flex',flexWrap:'wrap',gap:'8px',marginBottom:'10px'}});
+
+  function renderTags(){
+    tagsWrap.innerHTML='';
+    selectedPrograms.forEach(p=>{
+      const tag=h('div',{style:{display:'flex',alignItems:'center',gap:'5px',background:'#ede9fe',color:'#7c3aed',border:'1px solid #c4b5fd',borderRadius:'99px',padding:'4px 12px',fontSize:'12px',fontWeight:'600'}});
+      tag.appendChild(document.createTextNode(p));
+      if(canEdit){
+        const x=h('span',{style:{cursor:'pointer',fontWeight:'700',fontSize:'14px',lineHeight:'1',color:'#9333ea'}},'×');
+        x.addEventListener('click',()=>{
+          selectedPrograms=selectedPrograms.filter(s=>s!==p);
+          local.programs=JSON.stringify(selectedPrograms);
+          renderTags(); renderCheckboxes();
+        });
+        tag.appendChild(x);
+      }
+      tagsWrap.appendChild(tag);
+    });
+    if(!selectedPrograms.length){
+      tagsWrap.appendChild(h('span',{style:{fontSize:'12px',color:'#94a3b8'}},'Ningún programa seleccionado'));
+    }
+  }
+
+  const checkWrap=h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))',gap:'8px',marginBottom:'12px'}});
+
+  function renderCheckboxes(){
+    checkWrap.innerHTML='';
+    PROGRAM_OPTIONS.forEach(p=>{
+      const sel=selectedPrograms.includes(p);
+      const row=h('label',{style:{display:'flex',alignItems:'center',gap:'8px',cursor:canEdit?'pointer':'default',padding:'8px 10px',borderRadius:'8px',border:`1px solid ${sel?'#c4b5fd':'var(--border)'}`,background:sel?'#faf5ff':'var(--card)',transition:'all .15s'}});
+      const cb=h('input',{type:'checkbox'});
+      cb.checked=sel; cb.disabled=!canEdit;
+      cb.addEventListener('change',()=>{
+        if(cb.checked){ if(!selectedPrograms.includes(p))selectedPrograms.push(p); }
+        else selectedPrograms=selectedPrograms.filter(s=>s!==p);
+        local.programs=JSON.stringify(selectedPrograms);
+        renderTags(); renderCheckboxes();
+      });
+      row.appendChild(cb);
+      row.appendChild(h('span',{style:{fontSize:'13px',fontWeight:sel?'600':'400',color:sel?'#7c3aed':'var(--navy)'}},p));
+      checkWrap.appendChild(row);
+    });
+  }
+
+  renderTags(); renderCheckboxes();
+  progSection.appendChild(tagsWrap);
+
+  if(canEdit){
+    progSection.appendChild(h('div',{style:{fontSize:'11px',fontWeight:'700',color:'#94a3b8',textTransform:'uppercase',letterSpacing:'.5px',marginBottom:'8px'}},'Seleccionar programa'));
+    progSection.appendChild(checkWrap);
+
+    // Custom program input
+    const customRow=h('div',{style:{display:'flex',gap:'8px',marginTop:'4px'}});
+    const customInp=h('input',{class:'input',type:'text',placeholder:'Agregar programa personalizado... (ej: Sports Management)',style:{flex:'1'}});
+    const addBtn=h('button',{class:'btn btn-sm',style:{whiteSpace:'nowrap'}},'+ Agregar');
+    addBtn.addEventListener('click',()=>{
+      const val=customInp.value.trim();
+      if(!val){return;}
+      if(!selectedPrograms.includes(val))selectedPrograms.push(val);
+      local.programs=JSON.stringify(selectedPrograms);
+      customInp.value='';
+      renderTags(); renderCheckboxes();
+    });
+    customInp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addBtn.click();}});
+    customRow.appendChild(customInp); customRow.appendChild(addBtn);
+    progSection.appendChild(customRow);
+    progSection.appendChild(h('p',{style:{fontSize:'11px',color:'#94a3b8',marginTop:'6px'}},'💡 Escribe cualquier programa y presiona + Agregar o Enter'));
+  }
+  card.appendChild(progSection);
+
+  // Links
+  ['profile_link','video_link'].forEach((k,i)=>{
+    const labels=['Link perfil (NCSA, Hudl...)','Link adicional de video'];
+    const cell=h('div',{style:{marginTop:'14px'}});cell.appendChild(h('div',{class:'label'},labels[i]));
+    const inp=h('input',{class:'input',type:'url',placeholder:'https://',disabled:!canEdit});
+    inp.value=local[k]||'';inp.addEventListener('input',e=>local[k]=e.target.value);
+    cell.appendChild(inp);card.appendChild(cell);
+  });
+
+  if(canEdit){
+    const br=h('div',{style:{display:'flex',gap:'10px',marginTop:'20px',flexWrap:'wrap'}});
+    const saveBtn=h('button',{class:'btn btn-primary'},'Guardar perfil');
+    saveBtn.addEventListener('click',async()=>{
+      local.programs=JSON.stringify(selectedPrograms);
+      const{error}=await sb.from('players').update(local).eq('id',currentPlayer.id);
+      if(error){toast('Error guardando',true);return;}
+      currentPlayer={...local};
+      setupNav(false);toast('Perfil guardado ✓');
+    });
+    br.appendChild(saveBtn);
+    if(local.profile_link){
+      const lb=h('button',{class:'btn btn-outline'});
+      lb.textContent='Ver perfil 🔗';lb.addEventListener('click',()=>window.open(local.profile_link,'_blank'));
+      br.appendChild(lb);
+    }
+    card.appendChild(br);
+  }
+  wrap.appendChild(card);return wrap;
+}
+
+// ══════════════════════════════════════════════════════════
+// ADMIN PANEL
+// ══════════════════════════════════════════════════════════
+function renderAdmin(){
+  const wrap=h('div',{});
+  wrap.appendChild(h('div',{style:{marginBottom:'22px'}},
+    h('div',{class:'section-title'},'Admin Panel'),
+    h('p',{style:{color:'var(--muted)',fontSize:'14px'}},`Super Admin: ${currentUser?.email}`)
+  ));
+  const loading=h('div',{class:'loading'},h('div',{class:'spinner'}),'Cargando datos...');
+  wrap.appendChild(loading);
+
+  // Load async
+  (async()=>{
+    const{data:allPlayers}=await sb.from('players').select('*,player_members(*)');
+    loading.remove();
+    const stats=h('div',{class:'grid-stats',style:{marginBottom:'20px'}});
+    [{icon:'👥',num:(allPlayers||[]).length,lbl:'Jugadores',sub:'registrados'},
+     {icon:'🔗',num:(allPlayers||[]).reduce((a,p)=>a+(p.player_members?.length||0),0),lbl:'Miembros',sub:'totales'},
+    ].forEach(s=>stats.appendChild(h('div',{class:'stat-card'},h('div',{style:{fontSize:'20px',marginBottom:'8px'}},s.icon),h('div',{class:'stat-num'},String(s.num)),h('div',{class:'stat-lbl'},s.lbl),h('div',{class:'stat-sub'},s.sub))));
+    wrap.appendChild(stats);
+    const card=h('div',{class:'card'});
+    card.appendChild(h('div',{style:{fontSize:'13px',fontWeight:'600',marginBottom:'14px'}},'Todos los jugadores'));
+    if(!(allPlayers||[]).length){
+      card.appendChild(h('p',{style:{color:'#94a3b8',fontSize:'13px'}},'No hay jugadores registrados aún.'));
+    }
+    (allPlayers||[]).forEach(p=>{
+      const row=h('div',{class:'admin-row'});
+      const info=h('div',{style:{flex:'1'}});
+      info.appendChild(h('div',{style:{fontSize:'14px',fontWeight:'600'}},p.name||'Sin nombre'));
+      info.appendChild(h('div',{style:{fontSize:'12px',color:'var(--muted)',marginTop:'3px'}},
+        `${p.email||''} · GPA: ${p.gpa||'—'} · Clase ${p.grad||2026} · ${p.player_members?.length||0} miembros`
+      ));
+      info.appendChild(h('div',{style:{fontSize:'11px',color:'#94a3b8',marginTop:'2px'}},`Creado: ${new Date(p.created_at).toLocaleDateString('es-US')}`));
+      row.appendChild(info);
+      row.appendChild(h('span',{class:'badge',style:{background:'#ede9fe',color:'#7c3aed'}},'Jugador'));
+      card.appendChild(row);
+    });
+    wrap.appendChild(card);
+  })();
+
+  return wrap;
+}
+</script>
+</body>
+</html>
